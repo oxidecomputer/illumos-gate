@@ -43,6 +43,7 @@
 #include <sys/mac_client_impl.h>
 #include <sys/mac_client_priv.h>
 #include <sys/mac_soft_ring.h>
+#include <sys/mac_datapath_impl.h>
 #include <sys/mac_stat.h>
 #include <sys/dld.h>
 #include <sys/modctl.h>
@@ -1119,7 +1120,7 @@ mac_ring_intr_retarget(mac_group_t *group, mac_ring_t *ring)
 		if (ring->mr_type == MAC_RING_TYPE_RX) {
 			for (i = 0; i < flent->fe_rx_srs_cnt; i++) {
 				mac_rx_srs = flent->fe_rx_srs[i];
-				if (mac_rx_srs->srs_ring != ring)
+				if (mac_rx_srs->srs_rx.sr_ring != ring)
 					continue;
 				srs_cpu = &mac_rx_srs->srs_cpu;
 				mutex_enter(&cpu_lock);
@@ -2585,7 +2586,16 @@ unpack_tunpktinfo(const dblk_t *db, mac_ether_offload_info_t *info)
 	if (info->meoi_flags & MEOI_L3INFO_SET) {
 		info->meoi_l3hlen = db->db_pktinfo.t_l3hlen;
 	}
-	/* This assumption holds true for Geneve/VXLAN. */
+	/*
+	 * This assumption holds true for Geneve/VXLAN, and will need to be
+	 * revisited for future tunnel types like NVGRE or IP-in-IP/iptun(4d).
+	 * These also require thought around lack of L2 headers in some inner
+	 * frames etc.
+	 *
+	 * meoi_fast_l4proto() and meoi_fast_l4hlen() encode the same assumption
+	 * for datapath processing, so changes here will need to be reflected in
+	 * those methods.
+	 */
 	info->meoi_l4proto = IPPROTO_UDP;
 	info->meoi_l4hlen = sizeof (struct udphdr);
 	if (info->meoi_flags & MEOI_TUNINFO_SET) {
@@ -2674,6 +2684,7 @@ mac_ether_offload_info(const mblk_t *pkt, mac_ether_offload_info_t *outer_info,
 	 */
 	bzero(outer_target, sizeof (*outer_target));
 	outer_target->meoi_len = msgdsize(pkt);
+
 	if (inner_info != NULL) {
 		bzero(inner_info, sizeof (*inner_info));
 	}
