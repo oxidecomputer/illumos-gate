@@ -854,6 +854,11 @@ usr/lib/libt6mfg.so
 platform/oxide/kernel/drv/amd64/cpudrv		i386
 
 #
+# The fch_espi(4D) ioctl header is not delivered.
+#
+usr/platform/oxide/include/sys/fch_espi_ctl.h	i386
+
+#
 # Tofino kernel headers to build some user-space tools
 #
 usr/include/sys/tfport.h

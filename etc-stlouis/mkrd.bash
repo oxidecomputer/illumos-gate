@@ -18,7 +18,7 @@ set -eu
 set -o pipefail
 
 SIZE=$((90 * 1024))
-USR_SIZE=$((46 * 1024))
+USR_SIZE=$((50 * 1024))
 
 rev="$(git rev-parse --short=12 HEAD)"
 base="$(cd "$(dirname "$0")" && pwd)"

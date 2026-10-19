@@ -240,6 +240,7 @@ DRV_KMODS	+= zen_gpio
 DRV_KMODS	+= apob
 DRV_KMODS	+= dwi2c
 DRV_KMODS	+= os_rot
+DRV_KMODS	+= fch_espi
 
 #
 #	Platform Power Modules
