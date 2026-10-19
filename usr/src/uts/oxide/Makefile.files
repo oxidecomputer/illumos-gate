@@ -223,6 +223,7 @@ IPCC_OBJS += ipcc.o ipcc_debug.o
 
 ESPI_KTEST_OBJS += espi_ktest.o
 FCH_ESPI_OBJS += fch_espi.o
+ESPI_FLASH_OBJS += espi_flash.o
 
 OXIDE_KTEST_OBJS += oxide_ktest.o
 

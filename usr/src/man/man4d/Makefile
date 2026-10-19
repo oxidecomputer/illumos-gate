@@ -194,6 +194,7 @@ i386_MANFILES=	ahci.4d		\
 		ecpp.4d		\
 		efi.4d		\
 		elxl.4d		\
+		espi_flash.4d	\
 		fch_espi.4d	\
 		i40e.4d		\
 		imc.4d		\

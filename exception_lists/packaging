@@ -854,8 +854,9 @@ usr/lib/libt6mfg.so
 platform/oxide/kernel/drv/amd64/cpudrv		i386
 
 #
-# The fch_espi(4D) ioctl header is not delivered.
+# The fch_espi(4D) and espi_flash(4D) ioctl headers are not delivered.
 #
+usr/platform/oxide/include/sys/espi_flash.h	i386
 usr/platform/oxide/include/sys/fch_espi_ctl.h	i386
 
 #
