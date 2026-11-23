@@ -899,7 +899,7 @@
  *                                          v
  *                           +-------------------------------+
  *                           |            goto               |
- *                           |  mac_rx_srs_soft_ring_process |
+ *                           |    mac_rx_soft_ring_process   |
  *                           +-------------------------------+
  *
  *
@@ -1957,7 +1957,7 @@ mac_rx_srs_long_fanout(mac_soft_ring_set_t *mac_srs, mblk_t *mp,
 	ip6_t		*ip6h;
 	ipha_t		*ipha;
 	uint8_t		*whereptr;
-	uint_t		hash;
+	uint32_t	hash;
 	uint16_t	remlen;
 	uint8_t		nexthdr;
 	uint16_t	hdr_len;
@@ -1965,7 +1965,12 @@ mac_rx_srs_long_fanout(mac_soft_ring_set_t *mac_srs, mblk_t *mp,
 	boolean_t	modifiable = B_TRUE;
 	boolean_t	v6;
 
+	mac_ph_polarity_t	polarity;
+	uint32_t		rss_hash;
+
 	ASSERT(MBLKL(mp) >= hdrsize);
+	polarity = mac_ether_hash_polarity(mp);
+	rss_hash = mac_ether_hash_value(mp);
 
 	if (sap == ETHERTYPE_IPV6) {
 		v6 = B_TRUE;
@@ -2085,7 +2090,12 @@ mac_rx_srs_long_fanout(mac_soft_ring_set_t *mac_srs, mblk_t *mp,
 
 	switch (nexthdr) {
 	case IPPROTO_TCP:
-		hash = HASH_ADDR(src_val, dst_val, *(uint32_t *)whereptr);
+		if (polarity == MAC_PH_POLARITY_RX) {
+			hash = rss_hash;
+		} else {
+			hash = HASH_ADDR(src_val, dst_val,
+			    *(uint32_t *)whereptr);
+		}
 		*indx = COMPUTE_INDEX(hash, mac_srs->srs_tcp_ring_count);
 		*type = OTH;
 		break;
@@ -2093,8 +2103,12 @@ mac_rx_srs_long_fanout(mac_soft_ring_set_t *mac_srs, mblk_t *mp,
 	case IPPROTO_SCTP:
 	case IPPROTO_ESP:
 		if (mac_fanout_type == MAC_FANOUT_DEFAULT) {
-			hash = HASH_ADDR(src_val, dst_val,
-			    *(uint32_t *)whereptr);
+			if (polarity == MAC_PH_POLARITY_RX) {
+				hash = rss_hash;
+			} else {
+				hash = HASH_ADDR(src_val, dst_val,
+				    *(uint32_t *)whereptr);
+			}
 			*indx = COMPUTE_INDEX(hash,
 			    mac_srs->srs_udp_ring_count);
 		} else {
@@ -2107,7 +2121,11 @@ mac_rx_srs_long_fanout(mac_soft_ring_set_t *mac_srs, mblk_t *mp,
 	return (0);
 
 src_dst_based_fanout:
-	hash = HASH_ADDR(src_val, dst_val, (uint32_t)0);
+	if (polarity == MAC_PH_POLARITY_RX) {
+		hash = rss_hash;
+	} else {
+		hash = HASH_ADDR(src_val, dst_val, (uint32_t)0);
+	}
 	*indx = COMPUTE_INDEX(hash, mac_srs->srs_oth_ring_count);
 	*type = OTH;
 	return (0);
@@ -5033,10 +5051,19 @@ mac_rx_deliver(void *arg1, mac_resource_handle_t mrh, mblk_t *mp_chain,
 	 * path. For the rationale, please see the 'Packet Metadata in
 	 * MAC' in mac_sched.c,
 	 * Strip this information here before delivery to a client, if possible.
+	 * Note that mac_ether_clear_pktinfo also clears the packet hash.
 	 */
-	for (mblk_t *mp = mp_chain; mp != NULL; mp = mp->b_next)
-		if (DB_REF(mp) < 2)
-			mac_ether_clear_pktinfo(mp);
+	for (mblk_t *mp = mp_chain; mp != NULL; mp = mp->b_next) {
+		if (mac_ether_hash_polarity(mp) == MAC_PH_POLARITY_TX) {
+			DTRACE_PROBE1(pkt__hash__reuse__in__rx,
+			    uint32_t, mac_ether_hash_value(mp));
+		}
+		if (DB_REF(mp) < 2) {
+			if (!(mcip->mci_state_flags & MCIS_NO_REUSE)) {
+				mac_ether_clear_pktinfo(mp);
+			}
+		}
+	}
 
 	mcip->mci_rx_fn(mcip->mci_rx_arg, mrh, mp_chain, B_FALSE);
 }

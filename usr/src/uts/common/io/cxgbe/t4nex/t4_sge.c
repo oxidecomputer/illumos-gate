@@ -21,7 +21,7 @@
  */
 
 /*
- * Copyright 2025 Oxide Computer Company
+ * Copyright 2026 Oxide Computer Company
  */
 
 #include <sys/ddi.h>
@@ -758,6 +758,12 @@ t4_ring_rx(struct sge_rxq *rxq, int budget)
 					    HCK_IPV4_HDRCKSUM_OK);
 					rxq->rxcsum++;
 				}
+
+				if (rss->hash_type != RSS_HASH_NONE) {
+					mac_ether_hash_set_rx_bare(m,
+					    BE_32(rss->hash_val));
+				}
+
 				rxq->rxpkts++;
 				rxq->rxbytes += pkt_len;
 				received_bytes += pkt_len;

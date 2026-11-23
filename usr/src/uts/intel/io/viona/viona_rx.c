@@ -853,10 +853,19 @@ viona_rx_get_ring(viona_link_t *link, const uint8_t idx)
 static inline viona_vring_t *
 viona_rx_pick_ring(viona_link_t *link, mblk_t *mp)
 {
-	const uint8_t r = (uint8_t)mac_pkt_hash(DL_ETHER, mp,
-	    MAC_PKT_HASH_L3 | MAC_PKT_HASH_L4, B_TRUE) % link->l_usepairs;
+	uint64_t	vring_idx;
 
-	return (viona_rx_get_ring(link, r));
+	CTASSERT(MAC_PH_POLARITY_INVALID == 0);
+
+	if (mac_ether_hash_polarity(mp) == MAC_PH_POLARITY_RX) {
+		uint32_t hash = mac_ether_hash_value(mp);
+		vring_idx = (hash % link->l_usepairs);
+	} else {
+		vring_idx = mac_pkt_hash(DL_ETHER, mp, MAC_PKT_HASH_L3 |
+		    MAC_PKT_HASH_L4, B_TRUE) % link->l_usepairs;
+	}
+
+	return (viona_rx_get_ring(link, (uint8_t)vring_idx));
 }
 
 static inline void

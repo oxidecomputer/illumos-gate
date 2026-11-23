@@ -1345,6 +1345,9 @@ mac_client_open(mac_handle_t mh, mac_client_handle_t *mchp, char *name,
 		if (flags & MAC_OPEN_FLAGS_MULTI_PRIMARY)
 			mcip->mci_flags |= MAC_CLIENT_FLAGS_MULTI_PRIMARY;
 
+		if (flags & MAC_OPEN_FLAGS_NO_REUSE)
+			mcip->mci_state_flags |= MCIS_NO_REUSE;
+
 		mip->mi_clients_list = mcip;
 		i_mac_perim_exit(mip);
 		*mchp = (mac_client_handle_t)mcip;
@@ -1422,6 +1425,9 @@ mac_client_open(mac_handle_t mh, mac_client_handle_t *mchp, char *name,
 
 	if (flags & MAC_OPEN_FLAGS_NO_UNICAST_ADDR)
 		mcip->mci_state_flags |= MCIS_NO_UNICAST_ADDR;
+
+	if (flags & MAC_OPEN_FLAGS_NO_REUSE)
+		mcip->mci_state_flags |= MCIS_NO_REUSE;
 
 	mac_protect_init(mcip);
 
@@ -3781,6 +3787,12 @@ mac_tx(mac_client_handle_t mch, mblk_t *mp_chain, uintptr_t hint,
 		if (mp == NULL) {
 			mp = next;
 			continue;
+		}
+
+		if (mac_ether_hash_polarity(mp) == MAC_PH_POLARITY_RX) {
+			/* See "Packet Metadata in MAC" in mac_sched.c */
+			DTRACE_PROBE1(pkt__hash__reuse__in__tx,
+			    uint32_t, mac_ether_hash_value(mp));
 		}
 
 		if ((needed & (HCK_TX_FLAGS | HW_LSO_FLAGS)) != 0) {

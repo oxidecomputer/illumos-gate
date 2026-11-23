@@ -2757,7 +2757,7 @@ void
 mac_ether_clear_pktinfo(mblk_t *pkt)
 {
 	VERIFY3U(DB_REF(pkt), <, 2);
-	pkt->b_datap->db_meoi.valid = 0;
+	bzero(&pkt->b_datap->db_meoi, sizeof (pkt->b_datap->db_meoi));
 }
 
 /*
@@ -2767,4 +2767,47 @@ mac_ether_tun_type_t
 mac_ether_tun_type(const mblk_t *pkt)
 {
 	return (pkt->b_datap->db_pktinfo.t_tuntype);
+}
+
+mac_ph_polarity_t
+mac_ether_hash_polarity(const mblk_t *mp)
+{
+	return (mp->b_datap->db_pktinfo.rss_hash_pol);
+}
+
+uint32_t
+mac_ether_hash_value(const mblk_t *mp)
+{
+	const packed_meoi_t *info = &mp->b_datap->db_pktinfo;
+
+	if (info->rss_hash_pol == MAC_PH_POLARITY_INVALID)
+		return (0);
+
+	return (info->rss_hash_istun ?
+	    info->rss_hash.t_hash : info->rss_hash.p_hash);
+}
+
+void
+mac_ether_hash_set_rx_bare(mblk_t *mp, uint32_t hash)
+{
+	packed_meoi_t *info = &mp->b_datap->db_pktinfo;
+
+	VERIFY3U(DB_REF(mp), <, 2);
+	info->rss_hash.p_hash = hash;
+	info->rss_hash_istun = 0;
+	info->rss_hash_pol = MAC_PH_POLARITY_RX;
+}
+
+void
+mac_ether_hash_set_rx_geneve(mblk_t *mp, uint32_t hash)
+{
+	packed_meoi_t *info = &mp->b_datap->db_pktinfo;
+
+	VERIFY3U(DB_REF(mp), <, 2);
+	VERIFY(info->t_tuntype == METT_NONE ||
+	    info->t_tuntype == METT_GENEVE);
+	info->t_tuntype = METT_GENEVE;
+	info->rss_hash.t_hash = hash;
+	info->rss_hash_istun = 1;
+	info->rss_hash_pol = MAC_PH_POLARITY_RX;
 }

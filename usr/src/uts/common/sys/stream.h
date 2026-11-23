@@ -374,6 +374,26 @@ typedef struct packed_meoi {
 	uint16_t t_tunhlen;
 	uint8_t p_l4proto;
 	/* t_l4proto can be derived from t_tuntype */
+
+	/*
+	 * The meaning and stability of the rss_hash fields are subject to
+	 * change at any time. Relying on them will lead to broken code. Stable
+	 * APIs for accessing and modifying the rss hash are found amongst the
+	 * mac_ether_* functions declared in mac_provider.h.
+	 *
+	 * rss_hash_pol encodes the polarity of the rss hash. rss_hash_istun
+	 * tags the union that follows. Setting rss_hash_istun requires the
+	 * setting of t_tuntype. They need not agree always: the rss hash may
+	 * have been computed based on the outermost headers and have no
+	 * tunnel-awareness. The union allows code to refer to the rss hash by
+	 * its purpose.
+	 */
+	uint32_t rss_hash_pol: 2;
+	uint32_t rss_hash_istun: 1;
+	union {
+		uint32_t p_hash;	/* rss hash -- no tunnel-awareness */
+		uint32_t t_hash;	/* rss hash of the tunneled packet */
+	} rss_hash;
 } packed_meoi_t;
 
 typedef struct datab {
@@ -412,8 +432,8 @@ typedef struct datab {
 
 	/*
 	 * This union is deliberately used for type punning, making it easier
-	 * to check 'any valid info' and to unset all fields' validity on
-	 * cleanup.
+	 * to check and clear cached header validity. RSS hash validity is
+	 * tracked separately by rss_hash_pol.
 	 */
 	union {
 		uint16_t valid;

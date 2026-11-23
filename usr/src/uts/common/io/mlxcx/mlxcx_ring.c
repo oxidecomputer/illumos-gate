@@ -13,6 +13,7 @@
  * Copyright 2023 The University of Queensland
  * Copyright (c) 2018, Joyent, Inc.
  * Copyright 2020 RackTop Systems, Inc.
+ * Copyright 2026 Oxide Computer Company
  */
 
 /*
@@ -2124,6 +2125,17 @@ mlxcx_rx_completion(mlxcx_t *mlxp, mlxcx_completion_queue_t *mlcq,
 	if (chkflags != 0) {
 		mac_hcksum_set(mp, 0, 0, 0, from_be16(ent->mlcqe_checksum),
 		    chkflags);
+	}
+
+	/* Only supply a hash to mac if the hash is reasonably meaningful for
+	 * steering (it _should_ be, as that's what we request in
+	 * mlxcx_cmd_create_tir.) */
+	if (get_bits8(ent->mlcqe_rx_hash_type, MLXCX_CQE_RX_HASH_L4_DEST) !=
+	    MLXCX_CQE_RX_HASH_NONE ||
+	    get_bits8(ent->mlcqe_rx_hash_type, MLXCX_CQE_RX_HASH_IP_DEST) !=
+	    MLXCX_CQE_RX_HASH_NONE) {
+		mac_ether_hash_set_rx_bare(mp,
+		    from_be32(ent->mlcqe_rx_hash_result));
 	}
 
 	/*

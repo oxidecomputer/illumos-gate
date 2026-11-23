@@ -733,12 +733,8 @@ reallocb(mblk_t *mp, size_t size, uint_t copy)
 static void
 dblk_unset_mac_state(dblk_t *dbp)
 {
-	/*
-	 * This field contains the flags for a packet's tunnel type and
-	 * the validity of any cached header lengths. This marks any existing
-	 * values as garbage.
-	 */
-	dbp->db_meoi.valid = 0;
+	/* Clear cached header information and RSS hash state. */
+	bzero(&dbp->db_meoi, sizeof (dbp->db_meoi));
 }
 
 static void
@@ -1505,6 +1501,8 @@ copyb(mblk_t *bp)
 	ndp->db_cksumstuff = dp->db_cksumstuff;
 	bcopy(dp->db_struioun.data, ndp->db_struioun.data,
 	    sizeof (dp->db_struioun.data));
+
+	ndp->db_meoi = dp->db_meoi;
 
 	/*
 	 * Well, here is a potential issue.  If we are trying to

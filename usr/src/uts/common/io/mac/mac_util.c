@@ -1626,9 +1626,9 @@ mac_add_vlan_tag(mblk_t *mp, uint_t pri, uint16_t vid)
 	 * which has already been filled in. Note that inner_info is
 	 * unchanged and copied verbatim.
 	 */
+	hmp->b_datap->db_meoi = mp->b_datap->db_meoi;
 	if (mac_ether_any_set_pktinfo(mp)) {
 		mac_ether_offload_info(mp, &meoi, NULL);
-		hmp->b_datap->db_meoi = mp->b_datap->db_meoi;
 		VERIFY3U(meoi.meoi_flags & MEOI_L2INFO_SET, !=, 0);
 		meoi.meoi_flags |= MEOI_VLAN_TAGGED;
 		meoi.meoi_l2hlen += VLAN_TAGSZ;
