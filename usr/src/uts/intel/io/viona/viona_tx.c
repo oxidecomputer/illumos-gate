@@ -750,7 +750,7 @@ viona_tx_copy_headers(viona_vring_t *ring, iov_bunch_t *iob, mblk_t *mp,
 		VERIFY(iov_bunch_copy(iob, pullup_mp->b_wptr, remain_sz));
 		pullup_mp->b_wptr += remain_sz;
 		/* Refresh header info now that we have copied the rest */
-		mac_ether_offload_info(pullup_mp, meoi);
+		mac_ether_offload_info(pullup_mp, meoi, NULL);
 	}
 
 free_loaned_mp:
