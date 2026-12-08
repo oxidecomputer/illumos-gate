@@ -27,7 +27,7 @@
  * Copyright 2021 OmniOS Community Edition (OmniOSce) Association.
  * Copyright 2021 RackTop Systems, Inc.
  * Copyright 2024, 2026 H. William Welliver <william@welliver.org>
- * Copyright 2024 Oxide Computer Company
+ * Copyright 2026 Oxide Computer Company
  * Copyright 2026 Hans Rosenfeld
  */
 
@@ -419,11 +419,12 @@ static cmd_t	cmds[] = {
 	{ "show-etherstub",	do_show_etherstub,
 	    "    show-etherstub   [-t] [<etherstub>]\n"			},
 	{ "create-tfport",	do_create_tfport,
-	    "    create-tfport -p <port-id> -l <packet_source> <link>"	},
+	    "    create-tfport    -p <port-id> -l <packet-source> "
+	    "<tfport-link>"						},
 	{ "delete-tfport",	do_delete_tfport,
-	    "    delete-tfport <link>"					},
+	    "    delete-tfport    <tfport-link>"			},
 	{ "show-tfport",	do_show_tfport,
-	    "    show-tfport [-p] [-o <field>,..] [<link>]\n"		},
+	    "    show-tfport      [[-p] -o <field>,...] [<tfport-link>]\n" },
 	{ "up-part",		do_up_part,		NULL		},
 	{ "create-part",	do_create_part,
 	    "    create-part      [-t] [-R <root-dir>] [-f] -l <link> "
