@@ -365,17 +365,6 @@ kmem_cache_t	*hat32_hash_cache;
  */
 struct hatstats hatstat;
 
-/*
- * Some earlier hypervisor versions do not emulate cmpxchg of PTEs
- * correctly.  For such hypervisors we must set PT_USER for kernel
- * entries ourselves (normally the emulation would set PT_USER for
- * kernel entries and PT_USER|PT_GLOBAL for user entries).  pt_kern is
- * thus set appropriately.  Note that dboot/kbm is OK, as only the full
- * HAT uses cmpxchg() and the other paths (hypercall etc.) were never
- * incorrect.
- */
-int pt_kern;
-
 extern pfn_t memseg_get_start(struct memseg *);
 
 #define	PP_GETRM(pp, rmmask)    (pp->p_nrm & rmmask)
@@ -890,7 +879,7 @@ mmu_init(void)
 
 
 	for (i = 0; i <= mmu.max_page_level; ++i) {
-		mmu.pte_bits[i] = PT_VALID | pt_kern;
+		mmu.pte_bits[i] = PT_VALID;
 		if (i > 0)
 			mmu.pte_bits[i] |= PT_PAGESIZE;
 	}
@@ -1696,7 +1685,7 @@ hati_sync_pte_to_page(page_t *pp, x86pte_t pte, level_t level)
  */
 #define	PT_REMAP_BITS							\
 	(PT_PADDR | PT_NX | PT_WRITABLE | PT_WRITETHRU |		\
-	PT_NOCACHE | PT_PAT_4K | PT_PAT_LARGE | PT_IGNORE | PT_REF | PT_MOD)
+	PT_NOCACHE | PT_PAT_4K | PT_PAT_LARGE | PT_REF | PT_MOD)
 
 #define	REMAPASSERT(EX)	if (!(EX)) panic("hati_pte_map: " #EX)
 /*

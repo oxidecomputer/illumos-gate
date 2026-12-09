@@ -59,13 +59,9 @@ extern "C" {
 
 /*
  * Handy macro to check if 2 PTE's are the same - ignores REF/MOD bits.
- * On the 64 bit hypervisor we also have to ignore the high order
- * software bits and the global/user bit which are set/cleared
- * capriciously (by the hypervisor!)
  */
-#define	PT_IGNORE	(0)
-#define	PTE_EQUIV(a, b)	 (((a) | (PT_IGNORE | PT_REF | PT_MOD)) == \
-	((b) | (PT_IGNORE | PT_REF | PT_MOD)))
+#define	PTE_EQUIV(a, b)	 (((a) | (PT_REF | PT_MOD)) == \
+	((b) | (PT_REF | PT_MOD)))
 
 /*
  * Shorthand for converting a PTE to it's pfn.

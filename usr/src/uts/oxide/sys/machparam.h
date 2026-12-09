@@ -160,10 +160,6 @@ extern "C" {
 /*
  * Reserve pages just below KERNEL_TEXT for the GDT, IDT, LDT, TSS and debug
  * info.
- *
- * For now, DEBUG_INFO_VA must be first in this list for "xm" initiated dumps
- * of solaris domUs to be usable with mdb. Relying on a fixed VA is not viable
- * long term, but it's the best we've got for now.
  */
 #if !defined(_ASM)
 #define	DEBUG_INFO_VA	(KERNEL_TEXT - MMU_PAGESIZE)
@@ -229,9 +225,6 @@ extern "C" {
  * limit give dtrace the red zone it needs below kernelbase.  The 32-bit
  * limit gives us a small red zone to detect address-space overruns in a
  * user program.
- *
- * On the hypervisor, we limit the user to memory below the VA hole.
- * Subtract 1 large page for a red zone.
  */
 #define	USERLIMIT	ADDRESS_C(0xfffffc7fffe00000)
 

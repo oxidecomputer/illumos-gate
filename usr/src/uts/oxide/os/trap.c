@@ -1066,10 +1066,6 @@ trap(struct regs *rp, caddr_t addr, processorid_t cpuid)
 		 * On amd64, we can get a #gp from referencing addresses
 		 * in the virtual address hole e.g. from a copyin or in
 		 * update_sregs while updating user segment registers.
-		 *
-		 * On the 32-bit hypervisor we could also generate one in
-		 * mfn_to_pfn by reaching around or into where the hypervisor
-		 * lives which is protected by segmentation.
 		 */
 
 		/*

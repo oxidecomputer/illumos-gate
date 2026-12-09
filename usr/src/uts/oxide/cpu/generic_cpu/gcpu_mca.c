@@ -1671,9 +1671,6 @@ clear_mc(int first, int last, int ismc, boolean_t clrstatus,
 			goto serialize;
 
 		/*
-		 * For i86xpv we always clear status in order to invalidate
-		 * the interposed telemetry.
-		 *
 		 * For native machine checks we always clear status here.  For
 		 * native polls we must be a little more cautious since there
 		 * is an outside chance that we may clear telemetry from a

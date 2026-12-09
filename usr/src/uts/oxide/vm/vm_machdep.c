@@ -143,8 +143,6 @@ typedef struct {
  *
  * These are listed in reverse order, so that we can skip over unused
  * ranges on machines with small memories.
- *
- * For now under the Hypervisor, we'll only ever have one memrange.
  */
 #define	PFN_4GIG	0x100000
 #define	PFN_16MEG	0x1000

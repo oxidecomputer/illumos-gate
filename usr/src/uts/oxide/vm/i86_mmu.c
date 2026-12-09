@@ -115,8 +115,6 @@ hat_kmap_init(uintptr_t base, size_t len)
 
 	/*
 	 * We have to map in an area that matches an entire page table.
-	 * The PTEs are large page aligned to avoid spurious pagefaults
-	 * on the hypervisor.
 	 */
 	map_addr = base & LEVEL_MASK(1);
 	map_eaddr = (base + len + LEVEL_SIZE(1) - 1) & LEVEL_MASK(1);
@@ -189,9 +187,7 @@ hat_kern_alloc(
 
 	if (kpm_size > 0) {
 		/*
-		 * Create the kpm page tables.  When running on the
-		 * hypervisor these are made read/only at first.
-		 * Later we'll add write permission where possible.
+		 * Create the kpm page tables.
 		 */
 		for (pmem = phys_install; pmem; pmem = pmem->ml_next) {
 			paddr = pmem->ml_address;

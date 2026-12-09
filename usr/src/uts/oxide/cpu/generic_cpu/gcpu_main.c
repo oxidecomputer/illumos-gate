@@ -317,8 +317,6 @@ gcpu_ident(cmi_hdl_t hdl)
 	return (sp->gcpus_ident);
 }
 
-#define	GCPU_OP(ntvop, xpvop)	ntvop
-
 cmi_api_ver_t _cmi_api_version = CMI_API_VERSION_3;
 
 const cmi_ops_t _cmi_ops = {
@@ -328,12 +326,12 @@ const cmi_ops_t _cmi_ops = {
 	gcpu_faulted_enter,			/* cmi_faulted_enter */
 	gcpu_faulted_exit,			/* cmi_faulted_exit */
 	gcpu_mca_init,				/* cmi_mca_init */
-	GCPU_OP(gcpu_mca_trap, NULL),		/* cmi_mca_trap */
-	GCPU_OP(gcpu_cmci_trap, NULL),		/* cmi_cmci_trap */
+	gcpu_mca_trap,				/* cmi_mca_trap */
+	gcpu_cmci_trap,				/* cmi_cmci_trap */
 	gcpu_msrinject,				/* cmi_msrinject */
-	GCPU_OP(gcpu_hdl_poke, NULL),		/* cmi_hdl_poke */
+	gcpu_hdl_poke,				/* cmi_hdl_poke */
 	gcpu_fini,				/* cmi_fini */
-	GCPU_OP(NULL, gcpu_xpv_panic_callback),	/* cmi_panic_callback */
+	NULL,					/* cmi_panic_callback */
 	gcpu_ident				/* cmi_ident */
 };
 

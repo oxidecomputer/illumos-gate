@@ -35,8 +35,7 @@ extern "C" {
 
 /*
  * We place this structure at a well-known DEBUG_INFO_VA to allow 'external'
- * debuggers to bootstrap themselves; in particular libkvm when applied to
- * hypervisor domains or their core files.
+ * debuggers to bootstrap themselves.
  */
 typedef struct debug_info {
 	uint32_t di_magic;

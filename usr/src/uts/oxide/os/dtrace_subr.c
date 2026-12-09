@@ -375,7 +375,8 @@ dtrace_safe_defer_signal(void)
 }
 
 /*
- * Used only on Xen platforms.
+ * Additional artificial frames for the machine type. For oxide, we're already
+ * accounted for, so return 0.
  */
 int
 dtrace_mach_aframes(void)

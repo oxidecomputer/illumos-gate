@@ -1201,5 +1201,4 @@ _mdb_init(void)
 void
 _mdb_fini(void)
 {
-	free_mmu();
 }

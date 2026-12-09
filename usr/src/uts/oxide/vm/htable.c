@@ -963,11 +963,8 @@ link_ptp(htable_t *higher, htable_t *new, uintptr_t vaddr)
  * is empty we may want to free it, then recursively look at the pagetable
  * above it. The recursion is handled by the outer while() loop.
  *
- * On the metal, during process exit, we don't bother unlinking the tables from
- * upper level pagetables. They are instead handled in bulk by hat_free_end().
- * We can't do this on the hypervisor as we need the page table to be
- * implicitly unpinnned before it goes to the free page lists. This can't
- * happen unless we fully unlink it from the page table hierarchy.
+ * During process exit, we don't bother unlinking the tables from upper level
+ * pagetables. They are instead handled in bulk by hat_free_end().
  */
 void
 htable_release(htable_t *ht)
@@ -1271,9 +1268,7 @@ try_again:
 }
 
 /*
- * Inherit initial pagetables from the boot program. On the 64-bit
- * hypervisor we also temporarily mark the p_index field of page table
- * pages, so we know not to try making them writable in seg_kpm.
+ * Inherit initial pagetables from the boot program.
  */
 void
 htable_attach(
@@ -1766,12 +1761,10 @@ x86pte_mapin(pfn_t pfn, uint_t index, htable_t *ht)
 	newpte |= PT_WRITABLE;
 
 	if (!PTE_EQUIV(newpte, pte)) {
-		XPV_ALLOW_PAGETABLE_UPDATES();
 		if (mmu.pae_hat)
 			*pteptr = newpte;
 		else
 			*(x86pte32_t *)pteptr = newpte;
-		XPV_DISALLOW_PAGETABLE_UPDATES();
 		mmu_flush_tlb_kpage((uintptr_t)PWIN_VA(x));
 	}
 	return (PT_INDEX_PTR(PWIN_VA(x), index));
@@ -1879,9 +1872,7 @@ x86pte_set(htable_t *ht, uint_t entry, x86pte_t new, void *ptr)
 			goto done;
 		}
 
-		XPV_ALLOW_PAGETABLE_UPDATES();
 		old = CAS_PTE(ptep, prev, n);
-		XPV_DISALLOW_PAGETABLE_UPDATES();
 	} while (old != prev);
 
 	/*
@@ -1917,9 +1908,7 @@ x86pte_cas(htable_t *ht, uint_t entry, x86pte_t old, x86pte_t new)
 	x86pte_t	*ptep;
 
 	ptep = x86pte_access_pagetable(ht, entry);
-	XPV_ALLOW_PAGETABLE_UPDATES();
 	pte = CAS_PTE(ptep, old, new);
-	XPV_DISALLOW_PAGETABLE_UPDATES();
 	x86pte_release_pagetable(ht);
 	return (pte);
 }
@@ -1960,9 +1949,7 @@ x86pte_inval(
 		oldpte = GET_PTE(ptep);
 		if (expect != 0 && (oldpte & PT_PADDR) != (expect & PT_PADDR))
 			goto done;
-		XPV_ALLOW_PAGETABLE_UPDATES();
 		found = CAS_PTE(ptep, oldpte, 0);
-		XPV_DISALLOW_PAGETABLE_UPDATES();
 	} while (found != oldpte);
 	if (tlb && (oldpte & (PT_REF | PT_MOD)))
 		hat_tlb_inval(ht->ht_hat, htable_e2va(ht, entry));
@@ -1991,9 +1978,7 @@ x86pte_update(
 	ASSERT(ht->ht_level <= mmu.max_page_level);
 
 	ptep = x86pte_access_pagetable(ht, entry);
-	XPV_ALLOW_PAGETABLE_UPDATES();
 	found = CAS_PTE(ptep, expect, new);
-	XPV_DISALLOW_PAGETABLE_UPDATES();
 	if (found == expect) {
 		hat_tlb_inval(ht->ht_hat, htable_e2va(ht, entry));
 
@@ -2010,10 +1995,8 @@ x86pte_update(
 		    (GET_PTE(ptep) & PT_MOD) != 0) {
 			do {
 				found = GET_PTE(ptep);
-				XPV_ALLOW_PAGETABLE_UPDATES();
 				found =
 				    CAS_PTE(ptep, found, found | PT_WRITABLE);
-				XPV_DISALLOW_PAGETABLE_UPDATES();
 			} while ((found & PT_WRITABLE) == 0);
 		}
 	}
