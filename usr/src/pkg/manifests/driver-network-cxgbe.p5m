@@ -92,6 +92,7 @@ driver name=t4nex perms="* 0666 root sys" clone_perms="t4nex 0666 root sys" \
     alias=pciex1425,5480 \
     alias=pciex1425,5481 \
     alias=pciex1425,5482 \
+    alias=pciex1425,5484 \
     alias=pciex1425,5486 \
     alias=pciex1425,5487 \
     alias=pciex1425,5488 \

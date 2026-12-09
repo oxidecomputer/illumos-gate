@@ -26,6 +26,7 @@
  * Copyright (c) 2016 by Delphix. All rights reserved.
  * Copyright 2020 Joshua M. Clulow <josh@sysmgr.org>
  * Copyright 2026 Oxide Computer Company
+ * Copyright 2026 OmniOS Community Edition (OmniOSce) Association.
  */
 
 #include <sys/note.h>
@@ -67,7 +68,7 @@
 #include <sys/sysevent/eventdefs.h>
 #include <sys/iommu.h>
 
-#if defined(__amd64) && !defined(__xpv)
+#if defined(__amd64)
 #include <sys/iommulib.h>
 #endif
 
@@ -1419,7 +1420,7 @@ detach_node(dev_info_t *dip, uint_t flag)
 	DEVI_CLR_NEED_RESET(dip);
 	mutex_exit(&(DEVI(dip)->devi_lock));
 
-#if defined(__amd64) && !defined(__xpv)
+#if defined(__amd64)
 	/*
 	 * Close any iommulib mediated linkage to an IOMMU
 	 */
