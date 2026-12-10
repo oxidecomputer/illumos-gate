@@ -38,6 +38,7 @@ illumos.sh
 usr/src/cmd/amdzen/apobdump
 usr/src/cmd/amdzen/uhsmp
 usr/src/cmd/amdzen/upmt
+usr/src/cmd/cmd-crypto/tpm_version/tpm_version
 usr/src/cmd/dtrace_ipcc/dtrace_ipcc
 usr/src/cmd/espi/espi
 usr/src/cmd/hsmp/hsmp
