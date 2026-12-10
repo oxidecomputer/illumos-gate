@@ -79,10 +79,6 @@ extern "C" {
  */
 #define	SYSEXITL .byte 0x0f, 0x35
 
-#define	XPV_TRAP_POP	/* empty */
-#define	XPV_TRAP_PUSH	/* empty */
-#define	CLEAN_CS	/* empty */
-
 
 /*
  * Macros for saving the original segment registers and restoring them
