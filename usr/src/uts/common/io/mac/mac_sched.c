@@ -2707,11 +2707,29 @@ mac_standardise_pkt(const mac_client_impl_t *mcip, mblk_t *mp)
  * Callers must check the packet count on `set` before/after this function is
  * called to determine whether any packets were dropped, especially where SRS
  * state and poll packet counts are concerned.
+ *
+ * Returns whether all packets belong to a single flow.
  */
-static void
+static bool
 mac_standardise_pkts(const mac_client_impl_t *mcip, mac_pkt_list_t *set,
     mblk_t *mp)
 {
+	bool single_flow = true;
+	mblk_t *flow_head = NULL;
+
+	/*
+	 * TODO(ky): tunnel awareness?
+	 * TODO(ky): same frag/vlan state?
+	 */
+
+	/*
+	 * State of the first packet for flow comparison.
+	 */
+	int32_t l3ty = -1;
+	int16_t l4ty = -1;
+	size_t l3off = 0;
+	size_t l4off = 0;
+
 	/*
 	 * Called on *entry* to mac_rx_srs_drain. All packets should be as-yet
 	 * unclassified in this flowtree.
@@ -2726,7 +2744,80 @@ mac_standardise_pkts(const mac_client_impl_t *mcip, mac_pkt_list_t *set,
 			continue;
 		}
 		mac_pkt_list_append(set, processed);
+
+		if (!single_flow || mp == NULL)
+			continue;
+
+		if (flow_head == NULL) {
+			flow_head = processed;
+			l3ty = meoi_fast_l3proto(processed);
+			l4ty = meoi_fast_l4proto(processed);
+			l3off = MAX(0, meoi_fast_l2hlen(processed));
+			l4off = l3off + MAX(0, meoi_fast_l3hlen(processed));
+
+			continue;
+		}
+
+		/* Compare against existing flow_head */
+		single_flow &= (meoi_fast_l3proto(processed) == l3ty &&
+		    meoi_fast_l4proto(processed) == l4ty);
+		if (!single_flow)
+			continue;
+
+		single_flow &= (bcmp(flow_head->b_rptr, processed->b_rptr,
+		    2 * sizeof (struct ether_header)) == 0);
+		if (!single_flow || l3ty < 0)
+			continue;
+
+		const size_t curr_l3off = MAX(0, meoi_fast_l2hlen(processed));
+
+		if (l3ty == ETHERTYPE_IP) {
+			const uint64_t *src = (uint64_t *)(flow_head->b_rptr +
+			    l3off + offsetof(ipha_t, ipha_src));
+			const uint64_t *dst = (uint64_t *)(processed->b_rptr +
+			    curr_l3off + offsetof(ipha_t, ipha_src));
+
+			single_flow &= (*src == *dst);
+		} else if (l3ty == ETHERTYPE_IPV6) {
+			const uint64_t *src = (uint64_t *)(flow_head->b_rptr +
+			    l3off + offsetof(ip6_t, ip6_src));
+			const uint64_t *dst = (uint64_t *)(processed->b_rptr +
+			    curr_l3off + offsetof(ip6_t, ip6_src));
+
+			single_flow &= (src[0] == dst[0] && src[1] == dst[1] &&
+			    src[2] == dst[2] && src[3] == dst[3]);
+		} else {
+			/* cannot make guarantees about this traffic */
+			single_flow = false;
+		}
+
+		if (!single_flow || l4ty < 0)
+			continue;
+
+		const size_t curr_l4off = curr_l3off +
+		    MAX(0, meoi_fast_l3hlen(processed));
+
+		switch (l4ty) {
+		case IPPROTO_UDP:
+		case IPPROTO_TCP:
+		case IPPROTO_SCTP:
+		case IPPROTO_ESP: {
+			const uint32_t *src = (uint32_t *)(flow_head->b_rptr +
+			    l4off);
+			const uint32_t *dst = (uint32_t *)(processed->b_rptr +
+			    curr_l4off);
+
+			single_flow &= (*src == *dst);
+			break;
+		}
+		default:
+			/* cannot make guarantees about this traffic */
+			single_flow = false;
+			break;
+		}
 	}
+
+	return (single_flow);
 }
 
 /*
@@ -2934,8 +3025,9 @@ mac_walk_flow_tree_match(const flow_tree_enter_node_t *enode,
 		return;
 
 	if (single_flow) {
-		const bool is_match = mac_pkt_is_flow_match(enode->ften_flent,
-		    &enode->ften_match, curr);
+		const bool is_match = curr != NULL &&
+		    mac_pkt_is_flow_match(enode->ften_flent, &enode->ften_match,
+		    curr);
 		if (is_match) {
 			mac_pkt_list_append_list(classed, to_class);
 		}
@@ -3242,8 +3334,14 @@ mac_walk_flowtree_inner(mac_soft_ring_set_t *mac_srs, flow_tree_pkt_set_t *pkts,
 	 * can make this determination.
 	 */
 	const bool single_flow = hint != 0;
-	IMPLY(single_flow, !is_rx);
+	// IMPLY(single_flow, !is_rx);
 
+	//
+	// COUNTER OF UNHANDLED PACKETS
+	// THIS WILL NOT DECREMENT IF PACKETS ARE DROPPED FOR BW PURPOSES
+	// THIS ENSURES THAT WE ALWAYS HANDLE REFUNDS EVEN IF THAT COSTS MORE
+	//
+	uint32_t pkts_left = pkts->ftp_avail.mpl_count;
 	uint32_t dropped_pkts = 0;
 	ssize_t depth = 0;
 	bool is_enter = true;
@@ -3359,6 +3457,8 @@ mac_walk_flowtree_inner(mac_soft_ring_set_t *mac_srs, flow_tree_pkt_set_t *pkts,
 					    matched_bytes);
 				}
 
+				pkts_left -= matched_pkts;
+
 				/*
 				 * If we're in a bandwidth-checking case,
 				 * `is_ctld` does not suffice here, since it
@@ -3435,6 +3535,8 @@ mac_walk_flowtree_inner(mac_soft_ring_set_t *mac_srs, flow_tree_pkt_set_t *pkts,
 				deliver_from->mpl_tail = NULL;
 				deliver_from->mpl_count = 0;
 				deliver_from->mpl_size = 0;
+
+				pkts_left -= matched_pkts;
 				break;
 			}
 			}
@@ -3449,6 +3551,12 @@ mac_walk_flowtree_inner(mac_soft_ring_set_t *mac_srs, flow_tree_pkt_set_t *pkts,
 				bzero(my_bw, sizeof (*my_bw));
 			}
 
+			/*
+			 * Exit from the whole tree if we finish early.
+			 */
+			if (pkts_left == 0)
+				goto done;
+
 			if (xnode->ftex_ascend) {
 				depth--;
 			} else {
@@ -3459,6 +3567,7 @@ mac_walk_flowtree_inner(mac_soft_ring_set_t *mac_srs, flow_tree_pkt_set_t *pkts,
 	}
 	ASSERT3S(depth, ==, -1);
 
+done:
 	if (!is_rx) {
 		ASSERT(pcpu != NULL);
 		mutex_exit(&pcpu->ftp_data.ftp_lock);
@@ -3475,10 +3584,25 @@ mac_rx_srs_walk_flowtree(mac_soft_ring_set_t *mac_srs,
 }
 
 static uint32_t
+mac_rx_srs_walk_flowtree_sf(mac_soft_ring_set_t *mac_srs,
+    flow_tree_pkt_set_t *pkts)
+{
+	return (mac_walk_flowtree_inner(mac_srs, pkts, true, false, 1, NULL));
+}
+
+static uint32_t
 mac_rx_srs_walk_flowtree_bw(mac_soft_ring_set_t *mac_srs,
     flow_tree_pkt_set_t *pkts, size_t *policed_bytes)
 {
 	return (mac_walk_flowtree_inner(mac_srs, pkts, true, true, 0,
+	    policed_bytes));
+}
+
+static uint32_t
+mac_rx_srs_walk_flowtree_bw_sf(mac_soft_ring_set_t *mac_srs,
+    flow_tree_pkt_set_t *pkts, size_t *policed_bytes)
+{
+	return (mac_walk_flowtree_inner(mac_srs, pkts, true, true, 1,
 	    policed_bytes));
 }
 
@@ -3502,8 +3626,8 @@ mac_tx_srs_walk_flowtree_stat(mac_soft_ring_set_t *mac_srs,
  * they are not seen by the flowtree.
  */
 static void
-mac_rx_srs_swcheck(mac_soft_ring_set_t *mac_srs,
-    flow_tree_pkt_set_t *pktset)
+mac_rx_srs_swcheck(mac_soft_ring_set_t *mac_srs, flow_tree_pkt_set_t *pktset,
+    const bool single_flow)
 {
 	flow_entry_t *flent = mac_srs->srs_flent;
 	mac_pkt_list_t *from = &pktset->ftp_avail;
@@ -3515,6 +3639,14 @@ mac_rx_srs_swcheck(mac_soft_ring_set_t *mac_srs,
 		    &prev->b_next : &from->mpl_head;
 		const bool is_match = mac_pkt_is_flow_match(flent,
 		    &flent->fe_ft_match, curr);
+
+		if (single_flow) {
+			if (!is_match) {
+				mac_pkt_list_append_list(to, from);
+			}
+			return;
+		}
+
 		if (!is_match) {
 			*to_curr = curr->b_next;
 			curr->b_next = NULL;
@@ -3645,7 +3777,8 @@ again:
 		mac_protect_intercept_dynamic(mcip, in_chain);
 	}
 
-	mac_standardise_pkts(mcip, &pktset.ftp_avail, in_chain);
+	const bool single_flow = mac_standardise_pkts(mcip, &pktset.ftp_avail,
+	    in_chain);
 	uint32_t dropped_pkts = initial_count - pktset.ftp_avail.mpl_count;
 
 	if (tid != NULL) {
@@ -3654,7 +3787,7 @@ again:
 	}
 
 	if (needs_sw_check) {
-		mac_rx_srs_swcheck(mac_srs, &pktset);
+		mac_rx_srs_swcheck(mac_srs, &pktset, single_flow);
 	}
 
 	/*
@@ -3662,15 +3795,25 @@ again:
 	 * Clients like viona (and some vnic/etherstub/... topologies) will
 	 * create effectively L2-only clients.
 	 */
-	if (has_subtree) {
+	if (has_subtree && !mac_pkt_list_is_empty(&pktset.ftp_avail)) {
 		ASSERT3P(mac_srs->srs_flowtree.ftb_subtree, !=, NULL);
 		if (!subtree_has_bw) {
-			dropped_pkts += mac_rx_srs_walk_flowtree(mac_srs,
-			    &pktset);
+			if (single_flow) {
+				dropped_pkts += mac_rx_srs_walk_flowtree_sf(
+				    mac_srs, &pktset);
+			} else {
+				dropped_pkts += mac_rx_srs_walk_flowtree(
+				    mac_srs, &pktset);
+			}
 		} else {
 			size_t policed_bytes = 0;
-			dropped_pkts += mac_rx_srs_walk_flowtree_bw(mac_srs,
-			    &pktset, &policed_bytes);
+			if (single_flow) {
+				dropped_pkts += mac_rx_srs_walk_flowtree_bw_sf(
+				    mac_srs, &pktset, &policed_bytes);
+			} else {
+				dropped_pkts += mac_rx_srs_walk_flowtree_bw(
+				    mac_srs, &pktset, &policed_bytes);
+			}
 		}
 	}
 
@@ -3934,7 +4077,8 @@ again:
 		mac_protect_intercept_dynamic(mcip, head);
 	}
 
-	mac_standardise_pkts(mcip, &pktset.ftp_avail, head);
+	const bool single_flow = mac_standardise_pkts(mcip, &pktset.ftp_avail,
+	    head);
 	uint32_t dropped_pkts = cnt - pktset.ftp_avail.mpl_count;
 
 	if (tid != NULL) {
@@ -3943,7 +4087,7 @@ again:
 	}
 
 	if (needs_sw_check) {
-		mac_rx_srs_swcheck(mac_srs, &pktset);
+		mac_rx_srs_swcheck(mac_srs, &pktset, single_flow);
 	}
 
 	/*
@@ -3955,11 +4099,21 @@ again:
 	if (has_subtree) {
 		ASSERT3P(mac_srs->srs_flowtree.ftb_subtree, !=, NULL);
 		if (!subtree_has_bw) {
-			dropped_pkts += mac_rx_srs_walk_flowtree(mac_srs,
-			    &pktset);
+			if (single_flow) {
+				dropped_pkts += mac_rx_srs_walk_flowtree_sf(
+				    mac_srs, &pktset);
+			} else {
+				dropped_pkts += mac_rx_srs_walk_flowtree(
+				    mac_srs, &pktset);
+			}
 		} else {
-			dropped_pkts += mac_rx_srs_walk_flowtree_bw(mac_srs,
-			    &pktset, &policed_bytes);
+			if (single_flow) {
+				dropped_pkts += mac_rx_srs_walk_flowtree_bw_sf(
+				    mac_srs, &pktset, &policed_bytes);
+			} else {
+				dropped_pkts += mac_rx_srs_walk_flowtree_bw(
+				    mac_srs, &pktset, &policed_bytes);
+			}
 		}
 	}
 
