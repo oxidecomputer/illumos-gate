@@ -117,14 +117,9 @@ extern "C" {
  *             The hat will install them as always set.
  *
  * PT_NOCONSIST - There is no hment entry for this mapping.
- *
- * PT_FOREIGN - used for the hypervisor, check via
- *		(pte & PT_SOFTWARE) >= PT_FOREIGN
- *		as it might set	0x800 for foreign grant table mappings.
  */
 #define	PT_NOSYNC	(0x200)	/* PTE was created with HAT_NOSYNC */
 #define	PT_NOCONSIST	(0x400)	/* PTE was created with HAT_LOAD_NOCONSIST */
-#define	PT_FOREIGN	(0x600)	/* MFN mapped on the hypervisor has no PFN */
 
 extern ulong_t getcr3(void);
 extern void setcr3(ulong_t);
@@ -134,8 +129,6 @@ extern void setcr3(ulong_t);
 	(getcr3() & MMU_PAGEOFFSET) : PCID_NONE)
 
 extern void mmu_invlpg(caddr_t);
-
-#define	IN_HYPERVISOR_VA(va) (__lintzero)
 
 void reload_cr3(void);
 

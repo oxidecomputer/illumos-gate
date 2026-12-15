@@ -38,8 +38,6 @@
 extern "C" {
 #endif
 
-#define	ASSERT_UPCALL_MASK_IS_SET		/* empty */
-
 /*
  * CLI and STI
  */
