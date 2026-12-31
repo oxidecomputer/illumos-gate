@@ -22,6 +22,7 @@
  * Copyright (c) 2005, 2010, Oracle and/or its affiliates. All rights reserved.
  *
  * Copyright 2024 H. William Welliver <william@welliver.org>
+ * Copyright 2026 Oxide Computer Company
  */
 
 #include <sys/types.h>
@@ -353,7 +354,7 @@ dladm_simnet_delete(dladm_handle_t handle, datalink_id_t simnet_id,
 {
 	dladm_simnet_attr_t attr;
 	dladm_simnet_attr_t prevattr;
-	dladm_status_t status;
+	dladm_status_t status = DLADM_STATUS_OK;
 	datalink_class_t class;
 
 	if ((dladm_datalink_id2info(handle, simnet_id, NULL, &class,
@@ -363,10 +364,21 @@ dladm_simnet_delete(dladm_handle_t handle, datalink_id_t simnet_id,
 	if (class != DATALINK_CLASS_SIMNET)
 		return (DLADM_STATUS_BADARG);
 
-	/* Check current simnet attributes before deletion */
 	flags &= (DLADM_OPT_ACTIVE | DLADM_OPT_PERSIST);
+	/*
+	 * Subsequent calls such as dladm_simnet_info require the active or
+	 * persistent flag to be set.
+	 */
+	if (flags == 0)
+		return (DLADM_STATUS_BADARG);
+
+	/*
+	 * Peer info is only needed for persistent links. If this is run in a
+	 * non-global zone where the peer is in another zone it will fail.
+	 */
 	bzero(&prevattr, sizeof (prevattr));
-	if ((status = dladm_simnet_info(handle, simnet_id, &prevattr,
+	if ((flags & DLADM_OPT_PERSIST) &&
+	    (status = dladm_simnet_info(handle, simnet_id, &prevattr,
 	    flags)) != DLADM_STATUS_OK)
 		return (status);
 

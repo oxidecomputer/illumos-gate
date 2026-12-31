@@ -25,7 +25,7 @@
  * Copyright (c) 2015, 2016 by Delphix. All rights reserved.
  * Copyright 2019 OmniOS Community Edition (OmniOSce) Association.
  * Copyright 2020 RackTop Systems Inc.
- * Copyright 2023 Oxide Computer Company
+ * Copyright 2026 Oxide Computer Company
  */
 
 /*
@@ -89,6 +89,7 @@
 #include <libdlvnic.h>
 #include <libdlaggr.h>
 #include <libdltfport.h>
+#include <libdlsim.h>
 
 #include <inet/tcp.h>
 #include <arpa/inet.h>
@@ -5414,6 +5415,10 @@ delete_transient_links(zlog_t *zlogp, zoneid_t zoneid)
 			break;
 		case DATALINK_CLASS_TFPORT:
 			status = dladm_tfport_delete(dld_handle, link);
+			break;
+		case DATALINK_CLASS_SIMNET:
+			status = dladm_simnet_delete(dld_handle, link,
+			    DLADM_OPT_ACTIVE);
 			break;
 		default:
 			zerror(zlogp, B_FALSE,

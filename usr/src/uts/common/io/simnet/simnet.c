@@ -23,6 +23,7 @@
  * Use is subject to license terms.
  *
  * Copyright 2019 Joyent, Inc.
+ * Copyright 2026 Oxide Computer Company
  */
 
 /*
@@ -559,7 +560,12 @@ simnet_ioc_delete(void *karg, intptr_t arg, int mode, cred_t *cred, int *rvalp)
 		return (ENOENT);
 	}
 
-	if (sdev->sd_zoneid != crgetzoneid(cred)) {
+	/*
+	 * The global zone may delete any zone's simnet, which is how the
+	 * simnets created in a zone are cleaned up when it halts.
+	 */
+	if (crgetzoneid(cred) != GLOBAL_ZONEID &&
+	    sdev->sd_zoneid != crgetzoneid(cred)) {
 		rw_exit(&simnet_dev_lock);
 		simnet_dev_unref(sdev);
 		return (ENOENT);
@@ -603,7 +609,7 @@ simnet_ioc_delete(void *karg, intptr_t arg, int mode, cred_t *cred, int *rvalp)
 fail:
 	/* Re-create simnet instance and add any previous peer */
 	(void) dls_devnet_create(sdev->sd_mh, sdev->sd_link_id,
-	    crgetzoneid(cred));
+	    sdev->sd_zoneid);
 	sdev->sd_flags &= ~SDF_SHUTDOWN;
 
 	ASSERT(sdev->sd_peer_dev == NULL);
